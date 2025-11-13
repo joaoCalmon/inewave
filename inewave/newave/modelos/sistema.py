@@ -22,6 +22,22 @@ from inewave.config import (
 )
 
 
+class FloatFieldWithDot(FloatField):
+    """
+    FloatField customizado que escreve números como "10883." ao invés de "10883.0"
+    """
+    def _textual_write(self) -> str:
+        if self.value is None or np.isnan(self.value):
+            return " " * self.size
+        else:
+            # Remove casas decimais desnecessárias e adiciona apenas o ponto
+            value_str = f"{int(self.value)}."
+            
+            if len(value_str) > self.size:
+                value_str = value_str[:self.size]
+            return value_str.rjust(self.size)
+
+
 class BlocoNumeroPatamaresDeficit(Section):
     """
     Bloco com o número de patamares de déficit considerados.
@@ -225,7 +241,7 @@ class BlocoIntercambioSubsistema(Section):
         ])
         campo_ano: List[Field] = [IntegerField(4, 0)]
         campos_interc: List[Field] = [
-            FloatField(6, 8 + i * 8, 0) for i in range(len(MESES_DF))
+            FloatFieldWithDot(8, 6 + i * 8, 1) for i in range(len(MESES_DF))
         ]
         self.__linha = Line(campo_ano + campos_interc)
         self.__cabecalhos: List[str] = []
@@ -353,17 +369,21 @@ class BlocoIntercambioSubsistema(Section):
                     "submercado_para"
                 ]
                 ultimo_sentido = linha_submercados_sentido["sentido"]
-                file.write(
-                    self.__linha_subsis.write(
-                        linha_submercados_sentido[
-                            [
-                                "submercado_de",
-                                "submercado_para",
-                                "sentido",
-                            ]
-                        ].tolist()
+                
+                if ultimo_sentido == 1:
+                    file.write("\n")
+                else:
+                    file.write(
+                        self.__linha_subsis.write(
+                            linha_submercados_sentido[
+                                [
+                                    "submercado_de",
+                                    "submercado_para",
+                                    "sentido",
+                                ]
+                            ].tolist()
+                        )
                     )
-                )
             ano = prepara_valor_ano(linha_submercados_sentido["ano"])
             valores = df_interc["valor"].tolist()
             file.write(self.__linha.write([ano] + valores))
@@ -386,7 +406,7 @@ class BlocoMercadoEnergiaSistema(Section):
         self.__linha_subsis = Line([IntegerField(3, 1)])
         campo_ano: List[Field] = [LiteralField(4, 0)]
         campos_mercado: List[Field] = [
-            FloatField(7, 7 + i * 8, 0) for i in range(len(MESES_DF))
+            FloatFieldWithDot(7, 7 + i * 8, 1) for i in range(len(MESES_DF))
         ]
         self.__linha = Line(campo_ano + campos_mercado)
         self.__cabecalhos: List[str] = []
@@ -514,7 +534,7 @@ class BlocoGeracaoUsinasNaoSimuladas(Section):
 
         campo_ano: List[Field] = [IntegerField(4, 0)]
         campos_geradores: List[Field] = [
-            FloatField(7, 7 + i * 8, 0) for i in range(len(MESES_DF))
+            FloatFieldWithDot(7, 7 + i * 8, 1) for i in range(len(MESES_DF))
         ]
         self.__linha = Line(campo_ano + campos_geradores)
         self.__cabecalhos: List[str] = []
